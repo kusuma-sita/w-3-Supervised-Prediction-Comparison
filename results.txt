@@ -1,0 +1,73 @@
+=== PART A: regression (synthetic delivery time) ===
+features: distance_km, n_items | target: delivery_minutes | rows: 120
+split sizes -> development: 90, held-out test: 30
+
+Development 5-fold CV (MAE in minutes, lower is better):
+  dummy (mean)   MAE = 14.730 (+/- 1.468)
+  linear         MAE = 1.772 (+/- 0.361)
+  poly degree 2  MAE = 1.629 (+/- 0.268)
+
+Changing polynomial degree (development CV only):
+  degree 1: CV MAE = 1.772
+  degree 2: CV MAE = 1.629
+  degree 3: CV MAE = 1.733
+  degree 5: CV MAE = 1.867
+  degree 8: CV MAE = 5.955
+chosen degree = 2
+
+Held-out test results (same test rows for every model):
+  dummy (mean)   MAE = 14.771 min   R2 = -0.001
+  linear         MAE = 1.753 min   R2 = 0.982
+  poly degree 2  MAE = 1.576 min   R2 = 0.985
+
+Largest error (poly degree 2): distance=11.79 km, items=10, actual=61.0 min, predicted=65.0 min
+
+=== PART B: classification (built-in wine dataset) ===
+rows: 178, features: 13, classes: ['class_0', 'class_1', 'class_2']
+split sizes -> development: 133, held-out test: 45
+class counts dev: [44, 53, 36], test: [15, 18, 12]
+
+Choosing k for KNN (development CV accuracy):
+  k=1 : 0.9778
+  k=3 : 0.9775
+  k=5 : 0.9553
+  k=7 : 0.9627
+  k=11: 0.9624
+  k=15: 0.9704
+chosen k = 1
+
+Development 5-fold CV accuracy:
+  logistic regression  0.9775 (+/- 0.0184)
+  KNN (k=1)            0.9778 (+/- 0.0296)
+  SVM (rbf)            0.9926 (+/- 0.0148)
+
+Failure case - KNN (k=1) WITHOUT scaling, dev CV accuracy: 0.6994
+
+Selected model (best development CV accuracy): SVM (rbf)
+
+Held-out test results (same test rows for every model):
+  logistic regression  test accuracy = 1.0000
+  KNN (k=1)            test accuracy = 0.9556
+  SVM (rbf)            test accuracy = 0.9778  <- selected
+
+Confusion matrix of selected model (rows = actual, cols = predicted):
+[[15  0  0]
+ [ 0 18  0]
+ [ 0  1 11]]
+Misclassified test row 9: actual=class_2, predicted=class_1
+
+=== TESTS ===
+T1: PASS  regression split sizes | expected: 90 dev + 30 test = 120 | actual: 90 + 30 = 120
+T2: PASS  classification split sizes | expected: 133 dev + 45 test = 178 | actual: 133 + 45 = 178
+T3: PASS  all regressors scored on identical rows | expected: every prediction array has length of y_test | actual: {'dummy (mean)': (30,), 'linear': (30,), 'poly degree 2': (30,)}
+T4: PASS  regression output shape / type | expected: (30,) array of floats | actual: (30,), float64
+T5: PASS  classifier output is a valid class label | expected: all predictions in {0,1,2} | actual: [0, 1, 2]
+T6: PASS  classifiers scored on identical rows | expected: every prediction array has length 45 | actual: {'logistic regression': (45,), 'KNN (k=1)': (45,), 'SVM (rbf)': (45,)}
+T7: PASS  poly/linear beat dummy baseline (MAE) | expected: test MAE of best model < dummy MAE | actual: 1.576 vs 14.771
+T8: PASS  selected classifier beats majority-class baseline | expected: test accuracy > 0.400 | actual: 0.9778
+T9: PASS  boundary: single row prediction | expected: regression gives shape (1,), classifier gives shape (1,) | actual: (1,), (1,)
+T10: PASS  boundary: empty input | expected: raises ValueError, no silent output | actual: ValueError raised (clear rejection)
+T11: PASS  boundary: duplicate rows | expected: identical rows give identical predictions | actual: [63.91239401455155, 63.91239401455155]
+T12: PASS  boundary: zero distance and zero items (outside training range) | expected: returns a finite number; flagged as extrapolation | actual: 7.85 min
+T13: PASS  scaling effect on KNN | expected: scaled CV accuracy > unscaled CV accuracy | actual: 0.9778 vs 0.6994
+T14: PASS  re-run reproducibility (regression test) | expected: same seed gives same data and same MAE | actual: 1.752825 vs 1.752825
